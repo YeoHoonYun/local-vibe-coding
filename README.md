@@ -11,7 +11,7 @@ PC 한 대에서 도는 로컬 언어 모델이 랜딩페이지, 웹서비스, �
 | 제작 과정 | [making_shorts.mp4](videos/making_shorts.mp4) | [making_wide.mp4](videos/making_wide.mp4) |
 | 웹서비스 소개 | [services_intro_shorts.mp4](videos/services_intro_shorts.mp4) | [services_intro_wide.mp4](videos/services_intro_wide.mp4) |
 
-제작 과정 영상에서 게임 실행 장면은 생성된 게임을 그대로 실행해 녹화한 것입니다. 입력 문장, 코드, 검사 장면은 저장된 기록을 다시 재생한 것입니다. 소리는 없습니다.
+제작 과정 영상에서 게임 실행 장면은 생성된 게임을 그대로 실행해 녹화한 것입니다. 입력 문장, 코드, 검사 장면은 저장된 기록을 다시 재생한 것입니다. 효과음은 편집 단계에서 수식으로 합성해 얹은 것이고, 게임이 내는 소리가 아닙니다 (게임에는 소리가 없습니다).
 
 ## 현재 결과 (2026-12-11 기준, 진행 중)
 
