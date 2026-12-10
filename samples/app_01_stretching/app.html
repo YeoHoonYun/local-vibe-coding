@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4CAF50">
+<link rel="manifest" href="manifest.webmanifest">
+<title>스트레칭 로그</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;max-width:100%;font-family:sans-serif;background:#f9fbf9;color:#333}body{display:flex;flex-direction:column;align-items:center}#app-container{width:100%;max-width:390px;min-height:100vh;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 10px rgba(0,0,0,0.05)}h1#app-title{font-size:1.5rem;text-align:center;padding:20px 0;margin:0;background:#4CAF50;color:#fff}nav#tabs{display:flex;border-bottom:1px solid #eee;background:#f0f7f0}nav#tabs button{flex:1;padding:12px;border:none;background:none;font-size:16px;cursor:pointer;border-bottom:3px solid transparent;transition:0.2s}nav#tabs button[data-active="true"]{border-bottom-color:#4CAF50;font-weight:bold;color:#4CAF50}section{padding:20px;flex:1;overflow-y:auto}section[hidden]{display:none}form{display:flex;flex-direction:column;gap:15px}label{font-size:14px;font-weight:bold;margin-bottom:5px;display:block}input,select{width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:8px}button#save-entry{background:#4CAF50;color:#fff;border:none;padding:15px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:10px}p#feedback{text-align:center;font-size:14px;min-height:20px;margin-top:10px}ul#entry-list{list-style:none;padding:0;margin:0}ul#entry-list li{padding:15px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}ul#entry-list li span{font-size:16px}ul#entry-list button[data-action="delete"]{background:#ffeded;color:#d32f2f;border:1px solid #ffcdd2;padding:8px 12px;border-radius:4px;cursor:pointer;font-size:14px}div#summary{text-align:center;padding:40px 0}div#summary .metric-box{background:#f0f7f0;padding:30px;border-radius:20px;margin-bottom:20px}#metric-label{display:block;font-size:16px;color:#666;margin-bottom:10px}#metric-value{display:block;font-size:48px;font-weight:bold;color:#4CAF50}#entry-count{font-size:14px;color:#888}
+</style>
+</head>
+<body>
+<div id="app-container">
+<h1 id="app-title">스트레칭 로그</h1>
+<nav id="tabs">
+<button data-tab="add">기록</button>
+<button data-tab="list">목록</button>
+<button data-tab="summary">통계</button>
+</nav>
+<section data-screen="add">
+<form id="entry-form">
+<div><label for="f-body_part">스트레칭 부위</label><select name="body_part" id="f-body_part" required><option value="">선택하세요</option><option value="목">목</option><option value="어깨">어깨</option><option value="허리">허리</option></select></div>
+<div><label for="f-duration">시간(분)</label><input type="number" name="duration" id="f-duration" min="1" max="120"></div>
+<div><label for="f-date">날짜</label><input type="date" name="date" id="f-date"></div>
+<button type="submit" id="save-entry">기록 저장하기</button>
+</form>
+<p id="feedback" role="status"></p>
+</section>
+<section data-screen="list" hidden>
+<ul id="entry-list"></ul>
+<p id="empty" hidden style="text-align:center;color:#999;margin-top:40px">기록된 스트레칭이 없습니다.</p>
+</section>
+<section data-screen="summary" hidden>
+<div id="summary">
+<div class="metric-box">
+<span id="metric-label">주간 총 스트레칭 시간(분)</span>
+<span id="metric-value">0</span>
+</div>
+<span id="entry-count">총 0건의 기록</span>
+</div>
+</section>
+</div>
+<script>
+(function(){
+const STORAGE_KEY = 'idea_app_01';
+let state = { tab: 'add', entries: [] };
+
+function load() {
+  try { const saved = localStorage.getItem(STORAGE_KEY); if(saved) state.entries = JSON.parse(saved); } catch(e) { state.entries = []; }
+}
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entries)); }
+
+window.__app = {
+  getState() {
+    const durationSum = state.entries.reduce((acc, cur) => acc + (Number(cur.duration) || 0), 0);
+    return { tab: state.tab, entries: state.entries, metric: durationSum * 1 };
+  },
+  addEntry(obj) {
+    if(!obj.body_part) return null;
+    const dur = Number(obj.duration);
+    if(obj.duration !== undefined && obj.duration !== '' && (isNaN(dur) || dur < 1 || dur > 120)) return null;
+    const id = Date.now().toString();
+    const entry = { id, created: Date.now(), ...obj, duration: dur || 0 };
+    state.entries.push(entry);
+    save();
+    return id;
+  },
+  removeEntry(id) {
+    const idx = state.entries.findIndex(e => e.id === id);
+    if(idx === -1) return false;
+    state.entries.splice(idx, 1);
+    save();
+    return true;
+  },
+  setTab(name) {
+    state.tab = name;
+    render();
+  },
+  reset() {
+    state.entries = [];
+    localStorage.removeItem(STORAGE_KEY);
+    render();
+  }
+};
+
+function render() {
+  const { tab, entries, metric } = window.__app.getState();
+  
+  document.querySelectorAll('nav#tabs button').forEach(btn => {
+    btn.setAttribute('data-active', btn.dataset.tab === tab);
+  });
+  
+  document.querySelectorAll('section').forEach(sec => {
+    sec.hidden = sec.dataset.screen !== tab;
+  });
+
+  const listEl = document.getElementById('entry-list');
+  const emptyEl = document.getElementById('empty');
+  listEl.innerHTML = '';
+  if(entries.length === 0) {
+    emptyEl.hidden = false;
+  } else {
+    emptyEl.hidden = true;
+    entries.slice().reverse().forEach(entry => {
+      const li = document.createElement('li');
+      li.dataset.entryId = entry.id;
+      const text = document.createElement('span');
+      text.textContent = `${entry.date || '날짜없음'} | ${entry.body_part} : ${entry.duration}분`;
+      const btn = document.createElement('button');
+      btn.textContent = '삭제';
+      btn.dataset.action = 'delete';
+      btn.onclick = () => { window.__app.removeEntry(entry.id); render(); };
+      li.appendChild(text);
+      li.appendChild(btn);
+      listEl.appendChild(li);
+    });
+  }
+
+  document.getElementById('metric-value').textContent = metric;
+  document.getElementById('entry-count').textContent = `총 ${entries.length}건의 기록`;
+}
+
+document.getElementById('entry-form').onsubmit = (e) => {
+  e.preventDefault();
+  const formData = new FormData(e.target);
+  const data = Object.fromEntries(formData.entries());
+  const feedback = document.getElementById('feedback');
+  const id = window.__app.addEntry(data);
+  if(id) {
+    feedback.textContent = '성공적으로 기록되었습니다!';
+    feedback.style.color = 'green';
+    e.target.reset();
+    render();
+  } else {
+    feedback.textContent = '입력값을 확인해주세요. (시간: 1~120분)';
+    feedback.style.color = 'red';
+  }
+};
+
+document.querySelectorAll('nav#tabs button').forEach(btn => {
+  btn.onclick = () => window.__app.setTab(btn.dataset.tab);
+});
+
+load();
+render();
+})();
+</script>
+</body>
+</html>

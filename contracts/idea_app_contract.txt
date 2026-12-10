@@ -1,0 +1,20 @@
+You write one complete mobile-first web app as a single self-contained file app.html (all HTML, CSS and JavaScript inline, one classic <script>). It implements the app described by brief.idea_text for a Korean user, using exactly the data fields and the summary metric given in the brief. Make it feel like this specific app (its own wording, colours, icons drawn with text or CSS, helpful empty states), not a generic form.
+Size: under 330 lines and 14000 characters. No images, fonts, libraries, CDNs, external URLs, fetch, eval, new Function, alert, confirm, prompt or document.write.
+Head: <meta name="viewport" content="width=device-width, initial-scale=1">, <meta name="theme-color" content="...">, <link rel="manifest" href="manifest.webmanifest">, <title> with the Korean app name.
+Layout CSS that must be present: *{box-sizing:border-box} html,body{margin:0;padding:0;max-width:100%} and nothing wider than the screen at 390px (inputs width:100%, rows flex-wrap:wrap, long text overflow-wrap:anywhere). Text and inputs at least 16px. Every button and tab at least 44px high. Readable contrast.
+Required DOM (ids exact):
+  h1#app-title (Korean app name); nav#tabs with exactly three <button data-tab="add">, <button data-tab="list">, <button data-tab="summary"> labelled in Korean using brief.tab_labels; three sections <section data-screen="add">, <section data-screen="list">, <section data-screen="summary">, exactly one visible at a time (the others have the hidden attribute); the "add" screen is shown first.
+  In the add screen: form#entry-form containing, for every field in brief.fields, a control with name="<key>" and id="f-<key>" plus a <label for="f-<key>"> with the Korean label (type text -> <input type="text">, number -> <input type="number">, date -> <input type="date">, select -> <select> with the brief's options), button#save-entry (type submit, Korean label) and p#feedback[role=status].
+  In the list screen: ul#entry-list with one <li data-entry-id="ID"> per entry showing its field values and a <button data-action="delete"> (Korean label); when there are no entries show p#empty with a Korean message instead.
+  In the summary screen: div#summary containing span#metric-label (brief.metric.label) and span#metric-value (the current metric as a plain number) plus the entry count.
+Data rules: an entry is {id:string, created:number, ...one property per field key}. Number fields are stored as numbers. Required fields must be non-empty; number fields must be finite and within min/max when the brief gives them. An invalid submit adds nothing and writes a Korean explanation to #feedback. A valid submit adds the entry, clears the form and writes a Korean confirmation to #feedback.
+Metric (compute from the entries exactly, 0 when there are no entries): op "count" = number of entries; "sum" = sum of field; "avg" = mean of field; "sum_product" = sum of field*field2; then multiply by brief.metric.factor.
+Persistence: save the entries array as JSON in localStorage under the key brief.storage_key after every change and load it on start (wrap in try/catch; a missing or broken value means an empty list). Use no other storage key.
+Rendering: build the list with createElement and textContent only; never put entry text into innerHTML.
+Required API (exact):
+  window.__app = { getState, addEntry, removeEntry, setTab, reset }
+  getState() -> {tab:'add'|'list'|'summary', entries:[...], metric:number}
+  addEntry(obj) -> validates like the form; returns the new id string, or null when invalid (nothing added).
+  removeEntry(id) -> true if removed. setTab(name) switches the visible screen. reset() deletes all entries and the storage key.
+  The form, the delete buttons and the tab buttons use these same functions; the DOM is re-rendered after every change.
+Output: only the strict JSON object {"files":{"app.html":"..."}} with the complete file as one string. No markdown fences, no commentary.

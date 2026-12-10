@@ -1,0 +1,147 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><title>큐브 러너</title><style>body{margin:0;background:#111;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;overflow:hidden}#game-title{margin:10px 0}#hud{position:absolute;top:50px;left:20px;font-size:20px;z-index:10}#game{max-width:100%;height:auto;display:block;background:#000}#help{font-size:16px;margin:10px;text-align:center}#controls{display:flex;gap:10px;margin-bottom:10px}button{padding:10px 20px;cursor:pointer;min-width:44px;min-height:44px;font-size:16px}#ui-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;display:flex;justify-content:center;align-items:center;flex-direction:column}#ui-layer button{pointer-events:auto}</style></head><body><h1 id="game-title">큐브 러너</h1><div id="hud"><span>점수: </span><span id="score">0</span> | <span id="status">준비</span></div><canvas id="game"></canvas><p id="help">좌우 방향키나 버튼으로 장애물을 피하세요!</p><div id="controls"><button data-control="left">왼쪽</button><button data-control="right">오른쪽</button></div><div id="ui-layer"><button id="start">게임 시작</button><button id="pause">일시정지</button></div><script type="module">
+import * as THREE from './vendor/three.module.js';
+
+const canvas = document.getElementById('game');
+const scoreEl = document.getElementById('score');
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('start');
+const pauseBtn = document.getElementById('pause');
+
+let scene, camera, renderer, player, floor, obstacles = [];
+let state = { phase: 'ready', score: 0, time: 0, frame: 0, inputs: 0, player: { x: 0, y: 0, z: 0 } };
+let keys = { left: false, right: false };
+let lastTime = 0, lastInputTime = 0;
+
+function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111122);
+    camera = new THREE.PerspectiveCamera(75, 640 / 400, 0.1, 1000);
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(640, 400, false);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambient);
+    const directional = new THREE.DirectionalLight(0xffffff, 0.8);
+    directional.position.set(5, 10, 5);
+    scene.add(directional);
+
+    player = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x00ffaa }));
+    player.position.y = 0.5;
+    scene.add(player);
+
+    floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 1000), new THREE.MeshStandardMaterial({ color: 0x222233 }));
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    camera.position.set(0, 3, 6);
+    camera.lookAt(0, 0, -5);
+}
+
+function spawnObstacle() {
+    const obs = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff4444 }));
+    obs.position.set((Math.random() - 0.5) * 8, 0.5, -50);
+    scene.add(obs);
+    obstacles.push(obs);
+}
+
+function update(dt) {
+    state.frame++;
+    if (state.phase !== 'playing') return;
+
+    state.time += dt;
+    state.score += dt * 10;
+    
+    if (keys.left) { state.player.x -= 5 * dt; }
+    if (keys.right) { state.player.x += 5 * dt; }
+    state.player.x = Math.max(-4.5, Math.min(4.5, state.player.x));
+    player.position.x = state.player.x;
+
+    if (state.frame % 60 === 0) spawnObstacle();
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.position.z += 10 * dt;
+        if (o.position.distanceTo(player.position) < 1) {
+            state.phase = 'over';
+        }
+        if (o.position.z > 10) {
+            scene.remove(o);
+            obstacles.splice(i, 1);
+        }
+    }
+
+    if (Date.now() - lastInputTime > 20000) {
+        state.phase = 'over';
+    }
+}
+
+function render() {
+    renderer.render(scene, camera);
+    scoreEl.innerText = Math.floor(state.score);
+    statusEl.innerText = state.phase === 'ready' ? '준비' : state.phase === 'playing' ? '달리는 중' : state.phase === 'paused' ? '일시정지' : '게임 종료! 최종점수: ' + Math.floor(state.score);
+    requestAnimationFrame(loop);
+}
+
+function loop(t) {
+    const dt = Math.min((t - lastTime) / 1000, 0.05);
+    lastTime = t;
+    update(dt);
+    render();
+}
+
+window.__game = {
+    getState: () => ({ ...state, player: { ...state.player } }),
+    start: () => {
+        state.phase = 'playing';
+        state.score = 0; state.time = 0; state.player.x = 0;
+        player.position.x = 0;
+        obstacles.forEach(o => scene.remove(o));
+        obstacles = [];
+        lastInputTime = Date.now();
+    },
+    pause: () => { if (state.phase === 'playing') state.phase = 'paused'; },
+    resume: () => { if (state.phase === 'paused') state.phase = 'playing'; },
+    reset: () => { state.phase = 'ready'; state.score = 0; state.time = 0; state.player.x = 0; player.position.x = 0; obstacles.forEach(o => scene.remove(o)); obstacles = []; },
+    input: (name, pressed) => {
+        if (pressed) {
+            state.inputs++;
+            lastInputTime = Date.now();
+        }
+        if (name === 'left') keys.left = pressed;
+        if (name === 'right') keys.right = pressed;
+    }
+};
+
+window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); window.__game.input('left', true); }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); window.__game.input('right', true); }
+    if (e.code === 'Enter' && (state.phase === 'ready' || state.phase === 'over')) window.__game.start();
+    if (e.code === 'KeyP') {
+        if (state.phase === 'playing') window.__game.pause();
+        else if (state.phase === 'paused') window.__game.resume();
+    }
+});
+window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') window.__game.input('left', false);
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') window.__game.input('right', false);
+});
+
+document.querySelectorAll('[data-control]').forEach(btn => {
+    const ctrl = btn.dataset.control;
+    btn.addEventListener('pointerdown', () => window.__game.input(ctrl, true));
+    btn.addEventListener('pointerup', () => window.__game.input(ctrl, false));
+    btn.addEventListener('pointerleave', () => window.__game.input(ctrl, false));
+});
+
+startBtn.onclick = () => window.__game.start();
+pauseBtn.onclick = () => state.phase === 'playing' ? window.__game.pause() : window.__game.resume();
+
+window.addEventListener('resize', () => {
+    camera.aspect = 640 / 400;
+    camera.updateProjectionMatrix();
+    renderer.setSize(640, 400, false);
+});
+
+init();
+requestAnimationFrame(loop);
+</script></body></html>
